@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carte des composteurs collectifs de l'Île de Ré</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            marine: '#002D3B',
+            vertclair: '#ACE2AC',
+            vertcomp: '#2d8a4e',
+            orangedech: '#d85a30',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    .leaflet-popup { display: none !important; } /* popups désactivées : on utilise le panneau latéral */
+
+    #detail-panel::-webkit-scrollbar { width: 6px; }
+    #detail-panel::-webkit-scrollbar-thumb { background: #cbd5d1; border-radius: 3px; }
+    #detail-panel::-webkit-scrollbar-track { background: transparent; }
+
+    #detail-panel {
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+    }
+    #detail-panel.open {
+      transform: translateX(0);
+    }
+
+    @media print {
+      #barre-filtres, #btn-pdf, #detail-panel { display: none !important; }
+      #map { height: 100vh !important; width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="font-sans bg-slate-50 text-marine overflow-hidden">
+
+  <div class="flex flex-col h-screen">
+
+    <!-- ============ HEADER ============ -->
+    <header class="bg-marine text-white h-16 flex items-center gap-3 px-5 shrink-0">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0">
+        <path d="M12 2C7.03 2 3 6.03 3 11c0 6.5 9 13 9 13s9-6.5 9-13c0-4.97-4.03-9-9-9z" fill="#ACE2AC"/>
+        <circle cx="12" cy="11" r="3.5" fill="#002D3B"/>
+      </svg>
+
+      <span class="flex-1 font-semibold uppercase tracking-wide text-xl truncate">
+        <span class="hidden sm:inline">Carte des composteurs collectifs de l'Île de Ré</span>
+        <span class="sm:hidden">Composteurs — Île de Ré</span>
+      </span>
+
+      <button id="btn-pdf" onclick="exportPDF()"
+        class="flex items-center gap-2 px-3.5 py-2 rounded border border-white/30 hover:bg-white/10 active:bg-white/20 transition text-sm font-semibold tracking-wide shrink-0">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v13M7 11l5 5 5-5"/><rect x="3" y="18" width="18" height="3" rx="1"/>
+        </svg>
+        <span class="hidden sm:inline">Exporter PDF</span>
+      </button>
+    </header>
+
+    <!-- ============ BARRE FILTRES ============ -->
+    <div id="barre-filtres" class="bg-vertclair border-b border-green-300/60 flex items-center gap-2.5 px-5 py-2 flex-wrap shrink-0">
+      <span class="hidden sm:inline text-[11px] font-bold tracking-widest uppercase text-green-900 mr-1">Affichage</span>
+
+      <button id="btn-collectifs"
+        class="btn-filtre flex items-center gap-1.5 px-3.5 py-1.5 rounded text-[13px] font-semibold border bg-green-50 text-green-800 border-vertcomp transition hover:shadow-sm">
+        <svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#2d8a4e"/></svg>
+        Composteurs collectifs
+      </button>
+
+      <button id="btn-decheteries"
+        class="btn-filtre flex items-center gap-1.5 px-3.5 py-1.5 rounded text-[13px] font-semibold border bg-orange-50 text-orange-900 border-orangedech transition hover:shadow-sm">
+        <svg width="11" height="11" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2" fill="#d85a30"/></svg>
+        Composteurs déchèteries
+      </button>
+
+      <span class="hidden md:inline text-[11px] italic text-green-800/70 ml-auto">Cliquer pour afficher / masquer</span>
+    </div>
+
+    <!-- ============ CARTE ============ -->
+    <div class="flex flex-1 overflow-hidden relative">
+      <main class="flex-1 relative">
+        <div id="map" class="w-full h-full"></div>
+
+        <!-- PANNEAU DE DÉTAIL — s'ouvre à droite par-dessus la carte -->
+        <div id="detail-panel"
+          class="absolute top-0 right-0 h-full w-96 max-w-[90vw] bg-marine shadow-2xl z-[1000] overflow-y-auto">
+          <div class="p-5">
+            <button id="btn-detail-close"
+              class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+            <div id="detail-content" class="pr-8"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="data.js"></script>
+  <script src="map.js"></script>
+  <script src="export.js"></script>
+</body>
+</html>
